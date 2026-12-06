@@ -1,0 +1,51 @@
+# Configuração para webcam (640x480)
+
+video:
+  source: 0                   # webcam
+  warmup_frames: 60           # ~2 s para aprender o fundo: fique FORA do quadro
+  frame_skip: 0
+
+roi:
+  x: 17
+  y: 14
+  w: 623
+  h: 466
+  scale: 0.5
+
+line:
+  p1: [329, 4]
+  p2: [332, 477]
+  deadband: 6
+  in_direction: pos_to_neg    # esquerda -> direita da imagem = ENTRADA (confira a seta verde)
+  require_flow_agreement: false
+
+detector:
+  history: 400
+  var_threshold: 25
+  learning_rate: 0.003
+  min_area: 1500              # na webcam a pessoa aparece bem maior
+  group_method: "off"         # com aspas! sem elas o YAML lê off como False
+  aspect_single: 0.40
+  aspect_trigger: 0.7
+  ref_area: 1800
+  open_kernel: 3
+  close_kernel: 9
+
+tracker:
+  max_dist: 70
+  max_age: 45                 # em frames: a 30 FPS são 1,5 s
+  min_hits: 3
+
+flow:
+  max_corners: 30
+  quality: 0.01
+  min_distance: 3
+  win_size: 15
+  min_features: 3
+  smoothing: 0.5
+  min_flow: 0.3
+
+output:
+  video: resultados/video_saida.mp4
+  events_csv: resultados/eventos.csv
+  summary_json: resultados/resumo.json

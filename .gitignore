@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+
+# Vídeos de pessoas reais: NÃO publicar (privacidade). Use só vídeos com rostos borrados.
+dados/*.mp4
+dados/*.avi
+dados/*.mov
+!dados/.gitkeep
+
+# Saídas pesadas (regenere com src/main.py)
+resultados/*.mp4
+resultados/_cfg_*.yaml
+resultados/calibracao.png

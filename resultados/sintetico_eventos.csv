@@ -1,0 +1,12 @@
+frame,tempo_s,track_id,direcao,pessoas,flow_confirma
+61,6.10,1,entrada,1,True
+95,9.50,2,saida,1,True
+105,10.50,3,entrada,1,True
+134,13.40,4,entrada,1,True
+134,13.40,5,saida,1,True
+185,18.50,6,entrada,2,True
+211,21.10,7,saida,1,True
+245,24.50,4,saida,2,True
+260,26.00,8,entrada,1,True
+281,28.10,6,saida,1,True
+310,31.00,7,entrada,1,True

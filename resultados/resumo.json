@@ -1,0 +1,30 @@
+{
+  "video": "0",
+  "frames_lidos": 3636,
+  "frames_processados": 3637,
+  "entradas": 25,
+  "saidas": 20,
+  "ocupacao_estimada": 5,
+  "eventos": 45,
+  "eventos_confirmados_pelo_flow": 29,
+  "eventos_em_conflito_com_flow": 13,
+  "fps_processamento": 29.89,
+  "ms_por_frame_por_etapa": {
+    "1_roi_resize": 3.273,
+    "2_detector_mog2": 5.271,
+    "3_tracker": 0.167,
+    "4_optical_flow": 1.799,
+    "5_counter": 0.025
+  },
+  "roi": {
+    "x": 17,
+    "y": 14,
+    "w": 623,
+    "h": 466,
+    "scale": 0.5
+  },
+  "frame_size": [
+    640,
+    480
+  ]
+}

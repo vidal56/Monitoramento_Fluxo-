@@ -1,0 +1,30 @@
+{
+  "video": "dados/sintetico.avi",
+  "frames_lidos": 330,
+  "frames_processados": 330,
+  "entradas": 7,
+  "saidas": 6,
+  "ocupacao_estimada": 1,
+  "eventos": 11,
+  "eventos_confirmados_pelo_flow": 11,
+  "eventos_em_conflito_com_flow": 0,
+  "fps_processamento": 209.18,
+  "ms_por_frame_por_etapa": {
+    "1_roi_resize": 0.077,
+    "2_detector_mog2": 0.984,
+    "3_tracker": 0.082,
+    "4_optical_flow": 1.645,
+    "5_counter": 0.019
+  },
+  "roi": {
+    "x": 0,
+    "y": 0,
+    "w": 640,
+    "h": 360,
+    "scale": 0.5
+  },
+  "frame_size": [
+    640,
+    360
+  ]
+}
