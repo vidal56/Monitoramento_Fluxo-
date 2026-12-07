@@ -1,0 +1,8 @@
+frame,tempo_s,track_id,direcao,pessoas,flow_confirma,fonte,flow_normal,lado,deslocamento_lateral_px,lado_fonte
+29,2.42,1,entrada,1,True,flow,-18.402,direita,83.9,flow
+194,16.17,11,entrada,1,True,flow,-12.774,esquerda,-198.9,flow
+196,16.33,10,entrada,1,True,flow,-12.166,esquerda,-94.6,flow
+353,29.42,15,entrada,1,True,flow,-11.861,em frente,-10.2,flow
+360,30.00,14,entrada,3,True,flow,-13.504,direita,101.6,flow
+381,31.75,17,entrada,1,,geometria,-0.178,em frente,21.0,flow
+529,44.08,25,entrada,2,True,flow,-16.995,esquerda,-484.6,flow

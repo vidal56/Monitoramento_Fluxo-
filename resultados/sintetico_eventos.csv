@@ -1,12 +1,12 @@
-frame,tempo_s,track_id,direcao,pessoas,flow_confirma
-61,6.10,1,entrada,1,True
-95,9.50,2,saida,1,True
-105,10.50,3,entrada,1,True
-134,13.40,4,entrada,1,True
-134,13.40,5,saida,1,True
-185,18.50,6,entrada,2,True
-211,21.10,7,saida,1,True
-245,24.50,4,saida,2,True
-260,26.00,8,entrada,1,True
-281,28.10,6,saida,1,True
-310,31.00,7,entrada,1,True
+frame,tempo_s,track_id,direcao,pessoas,flow_confirma,fonte,flow_normal,lado,deslocamento_lateral_px,lado_fonte
+61,6.10,1,entrada,1,True,flow,-6.995,em frente,-9.4,flow
+95,9.50,2,saida,1,True,flow,5.989,em frente,-0.7,flow
+105,10.50,3,entrada,1,True,flow,-8.001,em frente,-1.3,flow
+134,13.40,4,entrada,1,True,flow,-6.381,em frente,1.1,flow
+134,13.40,5,saida,1,True,flow,2.356,em frente,-1.0,flow
+185,18.50,6,entrada,2,True,flow,-5.991,em frente,0.1,flow
+211,21.10,7,saida,1,True,flow,6.927,em frente,-4.6,flow
+245,24.50,4,saida,2,True,flow,5.99,em frente,-0.5,flow
+260,26.00,8,entrada,1,True,flow,-7.792,em frente,6.7,flow
+281,28.10,6,saida,1,True,flow,5.33,em frente,-5.9,flow
+310,31.00,7,entrada,1,True,flow,-5.969,em frente,-1.2,flow

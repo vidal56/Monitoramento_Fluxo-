@@ -1,0 +1,3 @@
+frame,tempo_s,track_id,direcao,pessoas,flow_confirma,fonte,flow_normal
+533,21.32,6,entrada,2,True,flow,-0.189
+1308,52.32,9,saida,1,True,flow,0.187

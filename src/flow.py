@@ -19,6 +19,7 @@ class FlowEstimator:
         self.cfg = cfg
         self.prev_gray = None
         self.prev_fg = None
+        self.box_fallback = False   # True com YOLO: sem pontos na máscara, usa a caixa inteira
         w = cfg["win_size"]
         self.lk_params = dict(
             winSize=(w, w), maxLevel=2,
@@ -33,6 +34,12 @@ class FlowEstimator:
         self.prev_fg = fg_mask_small
 
     # --------------------------------------------------------------
+    def _features(self, mask):
+        c = self.cfg
+        return cv2.goodFeaturesToTrack(self.prev_gray, maxCorners=c["max_corners"],
+                                       qualityLevel=c["quality"], minDistance=c["min_distance"],
+                                       mask=mask)
+
     def _track_flow(self, track, gray):
         if track.time_since_update > 0:          # sem detecção neste frame
             return
@@ -46,14 +53,15 @@ class FlowEstimator:
         if x1 - x0 < 4 or y1 - y0 < 4:
             return
 
-        mask = np.zeros_like(gray)
-        mask[y0:y1, x0:x1] = 255
+        box = np.zeros_like(gray)
+        box[y0:y1, x0:x1] = 255
+        mask = box
         if self.prev_fg is not None:
-            mask = cv2.bitwise_and(mask, self.prev_fg)   # só pontos sobre a pessoa
+            mask = cv2.bitwise_and(box, self.prev_fg)    # só pontos sobre a pessoa
 
-        p0 = cv2.goodFeaturesToTrack(
-            self.prev_gray, maxCorners=c["max_corners"], qualityLevel=c["quality"],
-            minDistance=c["min_distance"], mask=mask)
+        p0 = self._features(mask)
+        if (p0 is None or len(p0) < c["min_features"]) and self.box_fallback and mask is not box:
+            p0 = self._features(box)                     # YOLO viu a pessoa, mas o MOG2 não
         if p0 is None or len(p0) < c["min_features"]:
             return
 

@@ -1,0 +1,58 @@
+{
+  "video": "dados/people-detection.mp4",
+  "frames_lidos": 596,
+  "frames_processados": 596,
+  "entradas": 7,
+  "saidas": 0,
+  "ocupacao_estimada": 7,
+  "eventos": 7,
+  "lado_apos_cruzar": {
+    "entrada": {
+      "esquerda": 3,
+      "em frente": 1,
+      "direita": 3
+    },
+    "saida": {
+      "esquerda": 0,
+      "em frente": 0,
+      "direita": 0
+    }
+  },
+  "detector": "yolo",
+  "tracker": "bytetrack",
+  "direcao_decidida_por": "flow",
+  "eventos_decididos_pelo_flow": 7,
+  "eventos_confirmados_pelo_flow": 7,
+  "eventos_em_conflito_com_flow": 0,
+  "fps_processamento": 40.18,
+  "ms_por_frame_por_etapa": {
+    "1_roi_resize": 0.13,
+    "2_detector_yolo": 24.193,
+    "3_tracker": 0.005,
+    "4_optical_flow": 0.553,
+    "5_counter": 0.01
+  },
+  "roi": {
+    "x": 0,
+    "y": 0,
+    "w": 768,
+    "h": 432,
+    "scale": 0.5
+  },
+  "line": {
+    "p1": [
+      41,
+      296
+    ],
+    "p2": [
+      692,
+      296
+    ],
+    "in_direction": "pos_to_neg"
+  },
+  "frame_size": [
+    768,
+    432
+  ],
+  "origem": "interface"
+}

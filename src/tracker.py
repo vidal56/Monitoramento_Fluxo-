@@ -1,5 +1,8 @@
 """Tracking: Kalman filter (constant velocity) + Hungarian algorithm.
 
+(`tracker.type: kalman`, padrão.) Há também o ByteTrackTracker, que só adapta os IDs
+do ByteTrack do Ultralytics (`tracker.type: bytetrack`, exige detector YOLO).
+
 Cada pessoa vira um Track com ID persistente. A cada frame:
   1. o Kalman prevê onde cada track estará;
   2. o Hungarian algorithm associa previsões <-> detecções (menor custo total);
@@ -139,3 +142,71 @@ def _iou(a, b):
     inter = ix * iy
     union = aw * ah + bw * bh - inter
     return inter / union if union > 0 else 0.0
+
+
+# ---------------------------------------------------------------------------
+# ByteTrack (Ultralytics): o ID vem pronto do detector YOLO; aqui só adaptamos
+# para a mesma interface que o optical flow, o contador e o overlay usam.
+# ---------------------------------------------------------------------------
+class ExternalTrack:
+    """Track cujo ID vem de fora (ByteTrack). Mesmos atributos do Track."""
+
+    def __init__(self, track_id, det):
+        self.id = track_id
+        self.bbox = det.bbox
+        self.centroid = tuple(det.centroid)
+        self.hits = 1
+        self.time_since_update = 0
+        self.history = deque([self.centroid], maxlen=60)
+        self.n_hist = deque([det.n_est], maxlen=15)
+        self.flow = None
+        self.flow_hist = deque(maxlen=10)
+        self._meas = self.centroid          # última posição medida
+        self._vel = (0.0, 0.0)              # px/quadro, para seguir quando não há detecção
+
+    def predict(self):
+        self.centroid = (self.centroid[0] + self._vel[0], self.centroid[1] + self._vel[1])
+        self.time_since_update += 1
+        return self.centroid
+
+    def update(self, det):
+        c = tuple(det.centroid)
+        k = max(1, self.time_since_update)  # quadros desde a última medida
+        self._vel = ((c[0] - self._meas[0]) / k, (c[1] - self._meas[1]) / k)
+        self._meas = self.centroid = c
+        self.bbox = det.bbox
+        self.n_hist.append(det.n_est)
+        self.hits += 1
+        self.time_since_update = 0
+        self.history.append(c)
+
+    @property
+    def n_people(self):
+        return max(1, int(round(float(np.median(self.n_hist)))))
+
+
+class ByteTrackTracker:
+    def __init__(self, cfg):
+        self.max_age = cfg["max_age"]
+        self.min_hits = cfg["min_hits"]
+        self.tracks = []
+
+    def update(self, detections):
+        for t in self.tracks:
+            t.predict()
+        by_id = {t.id: t for t in self.tracks}
+        for d in detections:
+            if d.track_id is None:
+                continue
+            t = by_id.get(d.track_id)
+            if t is None:
+                t = ExternalTrack(d.track_id, d)
+                self.tracks.append(t)
+                by_id[d.track_id] = t
+            else:
+                t.update(d)
+        self.tracks = [t for t in self.tracks if t.time_since_update <= self.max_age]
+        return self.confirmed()
+
+    def confirmed(self):
+        return [t for t in self.tracks if t.hits >= self.min_hits]

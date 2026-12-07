@@ -2,3 +2,5 @@ numpy>=1.24
 opencv-python>=4.8        # em Raspberry Pi / Jetson / servidor sem tela: opencv-python-headless
 scipy>=1.10               # opcional: Hungarian algorithm (sem ele, usa matching guloso)
 PyYAML>=6.0
+# opcional, só para o detector YOLO (comparação com deep learning):
+# ultralytics>=8.4  lap>=0.5

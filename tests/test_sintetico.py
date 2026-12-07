@@ -15,7 +15,7 @@ os.chdir(RAIZ)
 
 gt = json.loads(subprocess.check_output([sys.executable, "src/gerar_video_sintetico.py", "dados/sintetico.avi"]))
 
-cfg = yaml.safe_load(open("config.yaml"))
+cfg = yaml.safe_load(open("config.yaml", encoding="utf-8"))
 cfg["video"].update(source="dados/sintetico.avi", warmup_frames=30)
 cfg["roi"].update(x=0, y=0, w=640, h=360, scale=0.5)
 cfg["line"].update(p1=[320, 0], p2=[320, 360], in_direction="pos_to_neg")
@@ -27,7 +27,7 @@ yaml.safe_dump(cfg, open("resultados/_cfg_sintetico.yaml", "w"))
 
 subprocess.check_call([sys.executable, "src/main.py", "--config", "resultados/_cfg_sintetico.yaml"],
                       stdout=subprocess.DEVNULL)
-res = json.load(open("resultados/sintetico_resumo.json"))
+res = json.load(open("resultados/sintetico_resumo.json", encoding="utf-8"))
 
 print(f"Ground truth : entradas={gt['entradas']}  saidas={gt['saidas']}")
 print(f"Sistema      : entradas={res['entradas']}  saidas={res['saidas']}")

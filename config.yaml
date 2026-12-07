@@ -17,6 +17,7 @@ line:
   p2: [332, 477]
   deadband: 6
   in_direction: pos_to_neg    # esquerda -> direita da imagem = ENTRADA (confira a seta verde)
+  direction_source: flow      # quem decide ENTRADA/SAÍDA: flow (optical flow) | geometry (lado da linha)
   require_flow_agreement: false
 
 detector:

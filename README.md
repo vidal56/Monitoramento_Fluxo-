@@ -23,17 +23,32 @@ frame ──► ROI + resize ──► MOG2 + morphology + contours ──► Ka
 | Estimativa de grupos | `src/detector.py` | razão largura/altura do blob (ou área) | nº de pessoas em blobs de pessoas coladas |
 | Tracking | `src/tracker.py` | Kalman filter (velocidade constante) + Hungarian algorithm | ID persistente e trajetória |
 | Direção | `src/flow.py` | Lucas-Kanade piramidal em pontos Shi-Tomasi sobre o foreground | vetor de movimento por pessoa |
-| Contagem | `src/counter.py` | linha virtual com deadband + confirmação pelo optical flow | entradas, saídas, ocupação |
+| Contagem | `src/counter.py` | linha virtual com deadband; **sentido decidido pelo optical flow** | entradas, saídas, ocupação |
+| Para onde foi | `src/counter.py` | soma do optical flow **lateral** em torno do cruzamento | esquerda / em frente / direita |
+| Pipeline | `src/pipeline.py` | junta as etapas acima (usado pela CLI e pela interface) | eventos e tempos por etapa |
+| Interface | `src/interface.py` | Tkinter: desenhar a linha com o mouse e ver a contagem ao vivo | — |
 
 **Decisões de projeto**
 
 - **Optical flow esparso (Lucas-Kanade), não dense.** O custo cresce com o nº de pessoas, não com o
   tamanho da imagem. Os pontos são escolhidos só onde há foreground (sobre a pessoa), porque o fundo
   parado teria flow ≈ 0. O vetor final é a **mediana** dos pontos (robusta a outliers).
-- **Flow como confirmação independente.** O sentido do evento vem da geometria (de que lado da linha
-  o track estava e de que lado foi parar). O flow diz se o movimento real concorda. Cada evento no
-  `eventos.csv` traz `flow_confirma` (`True` / `False` / vazio = sem flow suficiente).
-- **Um só track cruza a linha uma vez por sentido**, com **deadband** (zona morta em torno da linha)
+- **O optical flow decide entrada ou saída** (`line.direction_source: flow`, o padrão). O cruzamento
+  da linha pelo centroide do track dispara o evento; o sentido vem do sinal da projeção do flow
+  (mediana dos pontos sobre a pessoa) na normal da linha. Como o flow é medido nos pixels da própria
+  pessoa, ele não depende de o tracker ter mantido o ID certo. Sem flow suficiente (`min_flow`), o
+  sentido cai para a geometria. Com `direction_source: geometry` volta o comportamento antigo (lado
+  de origem/destino decide e o flow só confirma). Cada evento no `eventos.csv` traz `fonte`
+  (`flow` / `geometria`), `flow_normal` (px/quadro) e `flow_confirma` (flow e geometria concordam?
+  `True` / `False` / vazio = sem flow suficiente).
+- **Para onde a pessoa foi (esquerda / direita / em frente).** Soma-se a componente lateral do
+  optical flow (eixo esquerda-direita *de quem está andando*) desde a aproximação (histórico de flow
+  no cruzamento) até `line.lateral_window_s` segundos depois. Se o track some num quadro (oclusão,
+  blob fragmentado), usa o flow do track detectado mais próximo (raio = tamanho da pessoa). Passou de
+  `line.lateral_min_px` → esquerda/direita; senão, em frente. Quem se afasta da câmera tem a esquerda
+  igual à da imagem. No `people-detection.mp4` os 6 eventos saíram com o lado certo (o menor desvio
+  medido foi 137 px para um limiar de 40). Colunas no CSV: `lado`, `deslocamento_lateral_px`, `lado_fonte`.
+- **Cada track conta no máximo uma vez por sentido**, com **deadband** (zona morta em torno da linha)
   para não contar a tremida do centroide.
 - **Tracks não confirmados também observam a linha.** Se uma pessoa reaparece perto da linha depois
   de uma oclusão, o cruzamento fica pendente e é emitido quando o track for confirmado.
@@ -41,6 +56,28 @@ frame ──► ROI + resize ──► MOG2 + morphology + contours ──► Ka
   preciso resetar (ex.: de madrugada) ou calibrar com uma contagem manual.
 
 ## 2. Como rodar
+
+### Interface (recomendado para calibrar e demonstrar)
+
+```bash
+python src/interface.py                                  # abre e escolhe o vídeo
+python src/interface.py --video dados/people-detection.mp4
+python src/interface.py --video 0                        # webcam
+```
+
+1. **Abrir vídeo…** (ou **Webcam**). Se existir `config_<nome_do_video>.yaml`, a linha e os
+   parâmetros são carregados sozinhos.
+2. Escolha no controle deslizante um quadro bom e **arraste sobre o vídeo** para desenhar a linha
+   que a pessoa precisa atravessar (atalho `L`). Opcional: **Desenhar ROI** (`R`) em volta da porta.
+3. A seta **verde** é o sentido de ENTRADA; **Inverter entrada** (`I`) troca.
+4. **Iniciar** (`Espaço` pausa). A contagem começa depois de aprender o fundo. Cada cruzamento entra
+   na lista de eventos com o `Flow⊥` (componente do optical flow na normal da linha) e quem decidiu;
+   cerca de 2 s depois, a coluna **Foi para** mostra se a pessoa virou à esquerda, à direita ou seguiu
+   em frente, e o painel "Para onde foi quem ENTROU" soma as pessoas por lado.
+5. **Salvar config…** grava um YAML que também roda pela linha de comando (`src/main.py --config`).
+   Os resultados vão para `resultados/<video>_gui_eventos.csv`, `_resumo.json` e `_saida.mp4`.
+
+### Linha de comando
 
 ```bash
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
@@ -75,6 +112,34 @@ python src/main.py --video dados/porta.mp4 --display
 
 > **Privacidade:** não publique no GitHub vídeos com pessoas reconhecíveis (o `.gitignore` já bloqueia
 > `dados/*.mp4`). Publique só trechos com rostos borrados, e peça autorização para gravar.
+
+## 2b. Comparação com deep learning (YOLO) — opcional
+
+O caminho principal do trabalho é clássico (MOG2 + Kalman). Como complemento, o detector e o
+tracker podem ser trocados para comparar com deep learning (`pip install ultralytics lap`; o
+modelo `modelos/yolo26n.pt` é baixado sozinho):
+
+```bash
+python src/main.py --config config_people_detection.yaml --detector yolo --tracker kalman
+python src/main.py --config config_people_detection.yaml --detector yolo --tracker bytetrack
+```
+
+Na interface: painel **"Quem encontra e acompanha as pessoas"**. O YOLO só troca *quem encontra*
+as pessoas (caixas da classe `person`); o optical flow (entrada/saída, esquerda/direita) e a contagem
+continuam os mesmos. O MOG2 segue rodando por baixo só para dar ao flow a máscara dos pixels em
+movimento. `bytetrack` usa o tracker pronto do Ultralytics (exige `yolo`).
+
+`people-detection.mp4` (contagem manual: 7 entradas, 0 saídas; 4 foram para a esquerda e 3 para a direita), CPU:
+
+| Detector + tracker | Entradas | Saídas | Esq / Dir | FPS do pipeline | ms detector |
+|---|---:|---:|---:|---:|---:|
+| MOG2 + Kalman (clássico) | 7 | 0 | 4 / 3 | ~470 | 1,3 |
+| YOLO26n + Kalman | 8 | 0 | 4 / 4 | ~37 | 26 |
+| YOLO26n + ByteTrack | 7 | 0 | 4 / 3 | ~37 | 26 |
+
+O YOLO separa bem pessoas coladas e não depende do contraste com o fundo, mas é ~13× mais lento em
+CPU. Com o nosso Kalman, as caixas sobrepostas das duas mulheres do trio causaram uma troca de ID e
+uma contagem a mais; o ByteTrack (que associa também as detecções de baixa confiança) manteve os IDs.
 
 ## 3. Pensado para o embarcado
 
@@ -142,7 +207,8 @@ um trecho do vídeo da porta e comparar com o `eventos.csv` (erro absoluto e % d
 ├── README.md
 ├── config.yaml                # ROI, linha, parâmetros de cada etapa
 ├── requirements.txt
-├── src/  main.py  roi.py  detector.py  tracker.py  flow.py  counter.py
+├── src/  main.py  interface.py  pipeline.py
+│         roi.py  detector.py  tracker.py  flow.py  counter.py
 │         calibrar.py  gerar_video_sintetico.py
 ├── tests/test_sintetico.py    # ground truth exato
 ├── dados/                     # vídeos (fora do git)
