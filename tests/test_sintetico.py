@@ -19,7 +19,8 @@ cfg = yaml.safe_load(open("config.yaml", encoding="utf-8"))
 cfg["video"].update(source="dados/sintetico.avi", warmup_frames=30)
 cfg["roi"].update(x=0, y=0, w=640, h=360, scale=0.5)
 cfg["line"].update(p1=[320, 0], p2=[320, 360], in_direction="pos_to_neg")
-cfg["detector"].update(min_area=500, group_method="aspect")
+cfg["detector"].update(min_area=500, group_method="aspect", type="mog2")   # formas sintéticas: YOLO não vê
+cfg["tracker"]["type"] = "kalman"
 cfg["output"].update(video="resultados/sintetico_saida.mp4",
                      events_csv="resultados/sintetico_eventos.csv",
                      summary_json="resultados/sintetico_resumo.json")

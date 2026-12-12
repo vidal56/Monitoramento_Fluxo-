@@ -18,19 +18,20 @@
       "direita": 0
     }
   },
+  "lado_metodo": "direcao",
   "detector": "yolo",
   "tracker": "bytetrack",
   "direcao_decidida_por": "flow",
   "eventos_decididos_pelo_flow": 7,
   "eventos_confirmados_pelo_flow": 7,
   "eventos_em_conflito_com_flow": 0,
-  "fps_processamento": 36.55,
+  "fps_processamento": 33.14,
   "ms_por_frame_por_etapa": {
-    "1_roi_resize": 0.129,
-    "2_detector_yolo": 26.278,
+    "1_roi_resize": 0.156,
+    "2_detector_yolo": 28.987,
     "3_tracker": 0.005,
-    "4_optical_flow": 0.639,
-    "5_counter": 0.011
+    "4_optical_flow": 0.695,
+    "5_counter": 0.015
   },
   "roi": {
     "x": 0,

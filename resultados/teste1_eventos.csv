@@ -1,0 +1,3 @@
+frame,tempo_s,track_id,direcao,pessoas,flow_confirma,fonte,flow_normal,lado,angulo_lateral_graus,deslocamento_lateral_px,lado_fonte,n_vetores_lado
+95,3.17,10,entrada,1,True,flow,-1.943,esquerda,-53.7,,direcao,79
+287,9.57,10,saida,1,True,flow,2.128,esquerda,-54.8,,direcao,35

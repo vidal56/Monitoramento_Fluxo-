@@ -1,7 +1,9 @@
 """Contagem por linha virtual + ocupação (pessoas no prédio) + para que lado a pessoa foi.
 
-O cruzamento é detectado quando o centroide de um track troca de lado da linha
-(com zona morta). O SENTIDO do evento (entrada ou saída) pode vir de duas fontes,
+O cruzamento é detectado quando o PONTO DE REFERÊNCIA de um track troca de lado da linha
+(com zona morta). `line.anchor` escolhe o ponto: "center" (padrão), o centro da caixa; ou
+"feet", o meio da base da caixa (onde a pessoa pisa), melhor quando a linha é desenhada no
+chão perto da câmera e a caixa da pessoa é cortada pela borda da imagem ao sair. O SENTIDO do evento (entrada ou saída) pode vir de duas fontes,
 escolhidas em `line.direction_source`:
 
   "flow"      (padrão) o optical flow decide: a projeção do vetor de movimento
@@ -17,17 +19,29 @@ Nos dois modos, `flow_confirma` diz se flow e geometria concordam
 vez por sentido (evita contar a tremida de quem fica parado sobre a linha).
 
 PARA ONDE FOI (esquerda / direita / em frente)
-Soma-se a componente LATERAL do optical flow, isto é, a projeção do movimento no eixo
-esquerda-direita DE QUEM ESTÁ ANDANDO (o sentido de caminhada é o do cruzamento), numa
-janela em torno do cruzamento:
-  - antes: o histórico de flow do track no momento do cruzamento (~0,8 s de aproximação);
-  - depois: `line.lateral_window_s` segundos (ou até o track sumir). Se num quadro o
-    track não foi detectado (oclusão, blob fragmentado), soma-se o flow do track
-    detectado mais próximo, dentro de um raio do tamanho da própria pessoa.
-Para quem se afasta da câmera, a esquerda da pessoa é a esquerda da imagem; para quem
-vem na direção da câmera, é o contrário.
-Soma > +lateral_min_px -> "direita"; < -lateral_min_px -> "esquerda"; senão "em frente".
-Sem flow suficiente, usa o deslocamento do centroide (coluna `lado_fonte` = trajetoria).
+O eixo esquerda-direita é o DE QUEM ESTÁ ANDANDO: a "frente" é o sentido do cruzamento e
+a direita é a frente girada 90°. Para quem se afasta da câmera, a esquerda da pessoa é a
+esquerda da imagem; para quem vem na direção da câmera, é o contrário. Se num quadro o
+track não foi detectado (oclusão, blob fragmentado), usa-se o flow do track detectado
+mais próximo, dentro de um raio do tamanho da própria pessoa. Dois métodos
+(`line.lateral_method`):
+
+  "direcao" (padrão) só a DIREÇÃO do movimento importa, não a intensidade. A cada quadro
+            após o cruzamento, o vetor de flow vira um vetor unitário (v / |v|; vetores
+            com |v| < min_flow são ignorados, pois a direção de quem está parado é ruído).
+            Os unitários são acumulados ATÉ A PESSOA SUMIR (o tracker desistir do track).
+            Se antes disso ela VOLTAR em direção à linha (perder mais de `lateral_back_frac`
+            = 25% da maior distância que chegou a ter da linha), a decisão usa a média do
+            momento em que ela esteve mais longe, sem o trecho de volta.
+            Aí calcula-se a direção média (média dos unitários) e o seu ângulo em
+            relação à frente:  ângulo > +lateral_min_deg -> "direita";
+            < -lateral_min_deg -> "esquerda"; senão "em frente".
+  "soma"    soma a componente lateral do flow (px), com intensidade, do histórico de
+            aproximação até `lateral_window_s` segundos depois do cruzamento:
+            soma > +lateral_min_px -> "direita"; < -lateral_min_px -> "esquerda".
+
+Sem flow suficiente (menos de 3 vetores), usa o deslocamento do centroide
+(coluna `lado_fonte` = trajetoria).
 """
 from dataclasses import dataclass
 
@@ -47,8 +61,10 @@ class Event:
     source: str = "geometria"   # quem decidiu o sentido: "flow" | "geometria"
     flow_vn: object = None      # componente do flow na normal da linha (px/frame)
     lateral: object = None      # "esquerda" | "direita" | "em frente" | None (ainda medindo)
-    lateral_px: object = None   # deslocamento lateral após o cruzamento (px; + = direita)
-    lateral_source: object = None   # "flow" | "trajetoria"
+    lateral_px: object = None   # método "soma": deslocamento lateral (px; + = direita)
+    lateral_source: object = None   # "direcao" | "flow" (soma) | "trajetoria"
+    lateral_deg: object = None  # método "direcao": ângulo da direção média (graus; + = direita)
+    lateral_n: object = None    # nº de vetores usados na decisão do lado
 
 
 class LineCounter:
@@ -67,8 +83,16 @@ class LineCounter:
             raise ValueError("line.direction_source deve ser 'flow' ou 'geometry'")
         self.require_flow = cfg.get("require_flow_agreement", False)
         self.min_flow = min_flow
-        self.lateral_window_s = float(cfg.get("lateral_window_s", 2.0))
-        self.lateral_min_px = float(cfg.get("lateral_min_px", 40))
+        self.lateral_method = cfg.get("lateral_method", "direcao")
+        if self.lateral_method not in ("direcao", "soma"):
+            raise ValueError("line.lateral_method deve ser 'direcao' ou 'soma'")
+        self.lateral_window_s = float(cfg.get("lateral_window_s", 2.0))   # só no método "soma"
+        self.lateral_min_px = float(cfg.get("lateral_min_px", 40))        # só no método "soma"
+        self.lateral_min_deg = float(cfg.get("lateral_min_deg", 20))      # só no método "direcao"
+        self.lateral_back_frac = float(cfg.get("lateral_back_frac", 0.25))  # só no método "direcao"
+        self.anchor = cfg.get("anchor", "center")
+        if self.anchor not in ("feet", "center"):
+            raise ValueError("line.anchor deve ser 'feet' ou 'center'")
 
         self.side = {}               # track_id -> último lado (+1/-1)
         self.pending = {}            # track_id -> cruzamento aguardando confirmação do track
@@ -84,6 +108,13 @@ class LineCounter:
     # --------------------------------------------------------------
     def signed_dist(self, pt):
         return float(np.dot(np.array(pt) - self.p1, self.n))
+
+    def anchor_point(self, t):
+        """Ponto do track que precisa atravessar a linha: centro da caixa ou pés (base da caixa)."""
+        if self.anchor == "center":
+            return t.centroid
+        x, y, w, h = t.bbox
+        return (t.centroid[0], y + h)
 
     def update(self, tracks, frame_idx, fps, min_hits=1):
         """`tracks` = TODOS os tracks vivos (inclusive os ainda não confirmados).
@@ -104,9 +135,10 @@ class LineCounter:
             if confirmed and t.id in self.pending:
                 neg_to_pos = self.pending.pop(t.id)
                 new_events.append(self._emit(t, neg_to_pos, frame_idx, fps))
-            d = self.signed_dist(t.centroid)
+            pt = self.anchor_point(t)
+            d = self.signed_dist(pt)
             # dentro do segmento da linha (com folga)?
-            along = float(np.dot(np.array(t.centroid) - self.p1, self.u)) / self.length
+            along = float(np.dot(np.array(pt) - self.p1, self.u)) / self.length
             if not (-0.1 <= along <= 1.1):
                 continue
 
@@ -171,9 +203,15 @@ class LineCounter:
             self._decide_lateral(t.id)
         heading = self.n if neg_to_pos else -self.n             # sentido em que a pessoa anda
         right = np.array([-heading[1], heading[0]])             # direita de quem anda (y da imagem p/ baixo)
-        pre = [float(np.dot(v, right)) for v in t.flow_hist]   # movimento lateral na aproximação
-        self.watch[t.id] = {"event": ev, "right": right, "acc": sum(pre), "n_flow": len(pre),
-                            "frames": 0, "start": tuple(t.centroid), "last": tuple(t.centroid)}
+        w = {"event": ev, "heading": heading, "right": right, "frames": 0,
+             "start": tuple(t.centroid), "last": tuple(t.centroid)}
+        if self.lateral_method == "soma":
+            pre = [float(np.dot(v, right)) for v in t.flow_hist]   # movimento lateral na aproximação
+            w.update(acc=sum(pre), n_flow=len(pre))
+        else:                                                    # "direcao": começa no cruzamento
+            w.update(sum_u=np.zeros(2), n_flow=0, side=(1 if neg_to_pos else -1),
+                     dmax=0.0, snap_u=np.zeros(2), snap_n=0, returned=False)
+        self.watch[t.id] = w
         return ev
 
     def _watch_lateral(self, tracks, fps):
@@ -190,9 +228,25 @@ class LineCounter:
                 w["frames"] += 1
                 w["last"] = tuple(src.centroid)
                 if src.flow is not None:
-                    w["acc"] += float(np.dot(src.flow, w["right"]))   # px/quadro somados = px
-                    w["n_flow"] += 1
-            if w["frames"] >= window:
+                    if self.lateral_method == "soma":
+                        w["acc"] += float(np.dot(src.flow, w["right"]))   # px/quadro somados = px
+                        w["n_flow"] += 1
+                    else:
+                        v = np.asarray(src.flow, float)
+                        mag = float(np.hypot(*v))
+                        if mag >= self.min_flow:                      # parado: direção é ruído
+                            w["sum_u"] += v / mag                     # só a direção (vetor unitário)
+                            w["n_flow"] += 1
+            if self.lateral_method == "direcao":
+                depth = w["side"] * self.signed_dist(self.anchor_point(t))   # quão longe da linha, do lado de dentro
+                if depth >= w["dmax"]:                                # mais longe até agora: guarda a média
+                    w["dmax"], w["snap_u"], w["snap_n"] = depth, w["sum_u"].copy(), w["n_flow"]
+                elif w["dmax"] > 4 * self.deadband and depth < (1 - self.lateral_back_frac) * w["dmax"]:
+                    w["returned"] = True                              # voltou em direção à linha
+                    self._decide_lateral(tid)
+                    continue
+            # "soma" decide ao fim da janela; "direcao" só quando o track some (ou no fim do vídeo)
+            if self.lateral_method == "soma" and w["frames"] >= window:
                 self._decide_lateral(tid)
 
     def _nearest_detected(self, t, tracks):
@@ -210,13 +264,28 @@ class LineCounter:
     def _decide_lateral(self, tid):
         w = self.watch.pop(tid)
         ev = w["event"]
-        if w["n_flow"] >= 3:
-            px, src = w["acc"], "flow"
-        else:                                                   # sem flow: usa a trajetória
-            px = float(np.dot(np.subtract(w["last"], w["start"]), w["right"]))
-            src = "trajetoria"
-        lado = "em frente" if abs(px) < self.lateral_min_px else ("direita" if px > 0 else "esquerda")
-        ev.lateral, ev.lateral_px, ev.lateral_source = lado, round(px, 1), src
+        disp = np.subtract(w["last"], w["start"])               # deslocamento do centroide
+        if self.lateral_method == "soma":
+            if w["n_flow"] >= 3:
+                px, src = w["acc"], "flow"
+            else:                                               # sem flow: usa a trajetória
+                px, src = float(np.dot(disp, w["right"])), "trajetoria"
+            lado = "em frente" if abs(px) < self.lateral_min_px else ("direita" if px > 0 else "esquerda")
+            ev.lateral_px = round(px, 1)
+        else:
+            if w.get("returned"):                               # voltou: usa a média do ponto mais longe
+                w["sum_u"], w["n_flow"] = w["snap_u"], w["snap_n"]
+            if w["n_flow"] >= 3:
+                d, src = w["sum_u"] / w["n_flow"], "direcao"    # direção média (média dos unitários)
+            else:                                               # sem flow: direção da trajetória
+                d, src = disp, "trajetoria"
+            if float(np.hypot(*d)) < 1e-6:
+                ang = 0.0
+            else:                                               # ângulo em relação à frente de quem anda
+                ang = float(np.degrees(np.arctan2(np.dot(d, w["right"]), np.dot(d, w["heading"]))))
+            lado = "em frente" if abs(ang) < self.lateral_min_deg else ("direita" if ang > 0 else "esquerda")
+            ev.lateral_deg = round(ang, 1)
+        ev.lateral, ev.lateral_source, ev.lateral_n = lado, src, w["n_flow"]
         self.lateral_counts[ev.direction][lado] += ev.people
         self.lateral_updates.append(ev)
 

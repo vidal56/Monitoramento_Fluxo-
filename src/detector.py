@@ -142,6 +142,48 @@ class PersonDetector:
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def _install_bytetrack_paper():
+    """Registra no Ultralytics um ByteTrack cuja 2ª associação segue o artigo original.
+
+    No Ultralytics, com `fuse_score: True` (padrão), a 2ª rodada também multiplica o IoU pela
+    confiança da detecção: custo = 1 - IoU x confiança, com limiar 0,5. Como a 2ª rodada só recebe
+    caixas com confiança < 0,25, o custo nunca fica abaixo de 0,5 e ela NUNCA associa nada.
+    No artigo (Zhang et al., ECCV 2022) a 2ª rodada usa só o IoU (custo = 1 - IoU <= 0,5), e é ela
+    que mantém o ID de quem está parcialmente escondido. A 1ª rodada continua igual.
+    """
+    from ultralytics.trackers import track as ul_track
+    from ultralytics.trackers.basetrack import TrackState
+    from ultralytics.trackers.byte_tracker import BYTETracker
+    from ultralytics.trackers.utils import matching
+
+    if getattr(ul_track.TRACKER_MAP["bytetrack"], "paper_second_stage", False):
+        return
+
+    class ByteTrackPaper(BYTETracker):
+        paper_second_stage = True
+
+        def __init__(self, args):
+            super().__init__(args)
+            self.n_second_stage = 0          # quantas associações a 2ª rodada fez (vai para o resumo)
+
+        def _second_association(self, strack_pool, u_track, detections_second, activated, refind, lost):
+            r_tracked = [strack_pool[i] for i in u_track if strack_pool[i].state == TrackState.Tracked]
+            if r_tracked and detections_second:
+                dists = matching.iou_distance(r_tracked, detections_second)      # só IoU, como no artigo
+                matches, u_track, _ = matching.linear_assignment(dists, thresh=0.5)
+                self._apply_matches(matches, r_tracked, detections_second, activated, refind)
+                self.n_second_stage += len(matches)
+            else:
+                u_track = list(range(len(r_tracked)))
+            for it in u_track:
+                track = r_tracked[it]
+                if track.state != TrackState.Lost:
+                    track.mark_lost()
+                    lost.append(track)
+
+    ul_track.TRACKER_MAP["bytetrack"] = ByteTrackPaper
+
+
 class YoloDetector:
     """Detecção de pessoas com YOLO (Ultralytics). Opção para comparar com o MOG2.
 
@@ -165,12 +207,24 @@ class YoloDetector:
             path = os.path.join(RAIZ, path)             # relativo à raiz do projeto
         self.model = YOLO(path)                         # baixa sozinho se for um modelo oficial
         self.conf = float(cfg.get("yolo_conf", 0.35))
+        # Com ByteTrack o YOLO precisa entregar também as caixas fracas (0,1-0,25): a 2ª rodada de
+        # associação do ByteTrack usa justamente elas para não perder quem está meio escondido.
+        # Quem filtra por confiança passa a ser o próprio ByteTrack (track_high/low/new_track_thresh).
+        self.track_conf = float(cfg.get("yolo_track_conf", 0.1))
         self.imgsz = int(cfg.get("yolo_imgsz", 640))
         self.device = cfg.get("yolo_device", "cpu")
         self.min_area = cfg.get("min_area", 0)
         self.use_bytetrack = use_bytetrack
         self.bytetrack_cfg = bytetrack_cfg
+        if use_bytetrack and cfg.get("bytetrack_paper", True):
+            _install_bytetrack_paper()
         self.fg_mask = None
+
+    @property
+    def bytetrack_second_stage(self):
+        """Nº de associações feitas pela 2ª rodada do ByteTrack (None se não houver ByteTrack)."""
+        trackers = getattr(getattr(self.model, "predictor", None), "trackers", None)
+        return getattr(trackers[0], "n_second_stage", None) if trackers else None
 
     def detect(self, small_bgr, frame=None):
         self.motion.detect(small_bgr)
@@ -179,6 +233,7 @@ class YoloDetector:
         crop = frame[r.y:r.y + r.h, r.x:r.x + r.w]      # resolução cheia: o YOLO enxerga melhor
         kw = dict(classes=[0], conf=self.conf, imgsz=self.imgsz, device=self.device, verbose=False)
         if self.use_bytetrack:
+            kw["conf"] = self.track_conf
             res = self.model.track(crop, persist=True, tracker=self.bytetrack_cfg, **kw)[0]
             if res.boxes.id is None:                    # ByteTrack ainda não confirmou ninguém
                 return []

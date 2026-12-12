@@ -1,10 +1,10 @@
-"""Aplicação principal: contador de fluxo de pessoas (ROI + MOG2 + Kalman + LK flow).
+"""Aplicação principal: contador de fluxo de pessoas (ROI + YOLO + ByteTrack + LK flow).
 
 Uso:
     python src/main.py --config config.yaml
     python src/main.py --video dados/meu_video.mp4 --display
     python src/main.py --video 0 --display          # webcam
-    python src/main.py --config config_people_detection.yaml --detector yolo --tracker bytetrack
+    python src/main.py --config config_people_detection.yaml --detector mog2 --tracker kalman   # clássico
 
 Para escolher a linha com o mouse e ver a contagem ao vivo, use a interface:
     python src/interface.py
@@ -50,8 +50,8 @@ def main():
         cfg = yaml.safe_load(f)
     src = args.video if args.video is not None else cfg["video"]["source"]
     if args.detector or args.tracker:          # comparação: saídas com sufixo _<detector>_<tracker>
-        cfg["detector"]["type"] = args.detector or cfg["detector"].get("type", "mog2")
-        cfg["tracker"]["type"] = args.tracker or cfg["tracker"].get("type", "kalman")
+        cfg["detector"]["type"] = args.detector or cfg["detector"].get("type", "yolo")
+        cfg["tracker"]["type"] = args.tracker or cfg["tracker"].get("type", "bytetrack")
         suffix = f"_{cfg['detector']['type']}_{cfg['tracker']['type']}"
         cfg["output"] = {k: with_suffix(v, suffix) for k, v in cfg["output"].items()}
 

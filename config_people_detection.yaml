@@ -21,13 +21,20 @@ line:
   in_direction: pos_to_neg    # de baixo para cima na imagem = ENTRADA (confira a seta verde)
   direction_source: flow      # quem decide ENTRADA/SAÍDA: flow (optical flow) | geometry (lado da linha)
   require_flow_agreement: false
-  lateral_window_s: 2.0       # depois de cruzar, mede por 2 s para que lado a pessoa vai
-  lateral_min_px: 40          # deslocamento lateral mínimo (px) para contar como esquerda/direita
+  anchor: center              # ponto que cruza a linha: center (centro da caixa) | feet (pés)
+  lateral_method: direcao     # direcao: média das direções do flow (sem intensidade) até a pessoa sumir
+                              # soma: soma do deslocamento lateral (px) numa janela fixa
+  lateral_min_deg: 20         # [direcao] ângulo médio mínimo (graus) para contar como esquerda/direita
+  lateral_back_frac: 0.25     # [direcao] se voltar 25% em direção à linha, decide com a média do ponto mais longe
+  lateral_window_s: 2.0       # [soma] depois de cruzar, mede por 2 s para que lado a pessoa vai
+  lateral_min_px: 40          # [soma] deslocamento lateral mínimo (px) para contar como esquerda/direita
 
 detector:
-  type: mog2                  # mog2 (clássico, padrão) | yolo (deep learning, para comparar)
+  type: yolo                  # yolo (deep learning, padrão) | mog2 (clássico, para comparar)
   yolo_model: modelos/yolo26n.pt
-  yolo_conf: 0.35             # confiança mínima da caixa "person"
+  yolo_conf: 0.35             # confiança mínima da caixa "person" (sem ByteTrack)
+  yolo_track_conf: 0.1        # com ByteTrack: entrega também as caixas fracas (2ª rodada)
+  bytetrack_paper: true       # 2ª rodada do ByteTrack só por IoU, como no artigo
   yolo_imgsz: 640
   yolo_device: cpu
   history: 400
@@ -43,7 +50,7 @@ detector:
   close_kernel: 9
 
 tracker:
-  type: kalman                # kalman (nosso Kalman + Hungarian) | bytetrack (Ultralytics, só com yolo)
+  type: bytetrack             # bytetrack (Ultralytics, padrão; exige yolo) | kalman (nosso Kalman + Hungarian)
   max_dist: 80
   max_age: 18                 # em frames: a 12 FPS são 1,5 s
   min_hits: 3

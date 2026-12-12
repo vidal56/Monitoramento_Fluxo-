@@ -21,6 +21,11 @@ line:
   require_flow_agreement: false
 
 detector:
+  type: yolo                  # yolo (deep learning, padrão) | mog2 (clássico, para comparar)
+  yolo_model: modelos/yolo26n.pt   # baixado sozinho na 1ª execução
+  yolo_conf: 0.35             # confiança mínima da caixa "person"
+  yolo_imgsz: 640
+  yolo_device: cpu
   history: 400
   var_threshold: 25
   learning_rate: 0.003
@@ -33,6 +38,7 @@ detector:
   close_kernel: 9
 
 tracker:
+  type: bytetrack             # bytetrack (Ultralytics, padrão; exige yolo) | kalman (nosso Kalman + Hungarian)
   max_dist: 70
   max_age: 45                 # em frames: a 30 FPS são 1,5 s
   min_hits: 3

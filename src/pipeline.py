@@ -1,7 +1,7 @@
 """Pipeline completo de um frame (ROI -> detector -> tracker -> Lucas-Kanade -> linha).
 
-Detector: MOG2 (clássico, padrão) ou YOLO (deep learning, para comparar).
-Tracker:  Kalman + Hungarian (nosso, padrão) ou ByteTrack (Ultralytics, só com YOLO).
+Detector: YOLO (deep learning, padrão) ou MOG2 (clássico, para comparar).
+Tracker:  ByteTrack (Ultralytics, padrão; só com YOLO) ou Kalman + Hungarian (nosso).
 
 Usado tanto pela linha de comando (main.py) quanto pela interface (interface.py),
 para que os dois rodem exatamente o mesmo processamento.
@@ -25,8 +25,8 @@ METHOD_TXT = {"mog2": "MOG2", "yolo": "YOLO", "kalman": "Kalman", "bytetrack": "
 
 def build_detector_tracker(roi, cfg):
     """Cria detector e tracker conforme detector.type / tracker.type."""
-    dtype = cfg["detector"].get("type", "mog2")
-    ttype = cfg["tracker"].get("type", "kalman")
+    dtype = cfg["detector"].get("type", "yolo")
+    ttype = cfg["tracker"].get("type", "bytetrack")
     if dtype not in ("mog2", "yolo"):
         raise ValueError("detector.type deve ser 'mog2' ou 'yolo'")
     if ttype not in ("kalman", "bytetrack"):
@@ -149,6 +149,8 @@ def draw_overlay(frame, pipe, fps_now, show_mask=False):
         elif t.id in counter.last_event and counter.last_event[t.id].lateral:
             label += " " + LADO_TXT[counter.last_event[t.id].lateral]
         cv2.putText(frame, label, (x, y - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1, cv2.LINE_AA)
+        ax, ay = counter.anchor_point(t)                            # ponto que precisa cruzar a linha
+        cv2.circle(frame, (int(ax), int(ay)), 5, (0, 255, 255), -1)
         pts = np.array(t.history, np.int32).reshape(-1, 1, 2)
         cv2.polylines(frame, [pts], False, (255, 200, 0), 1)       # trajetória
         if t.flow is not None:                                      # seta do optical flow
@@ -178,12 +180,14 @@ def save_events_csv(events, path):
         w = csv.writer(f)
         w.writerow(["frame", "tempo_s", "track_id", "direcao", "pessoas",
                     "flow_confirma", "fonte", "flow_normal",
-                    "lado", "deslocamento_lateral_px", "lado_fonte"])
+                    "lado", "angulo_lateral_graus", "deslocamento_lateral_px", "lado_fonte",
+                    "n_vetores_lado"])
         for e in events:
             w.writerow([e.frame, f"{e.time_s:.2f}", e.track_id, e.direction, e.people,
                         e.flow_ok, e.source, "" if e.flow_vn is None else e.flow_vn,
-                        e.lateral or "", "" if e.lateral_px is None else e.lateral_px,
-                        e.lateral_source or ""])
+                        e.lateral or "", "" if e.lateral_deg is None else e.lateral_deg,
+                        "" if e.lateral_px is None else e.lateral_px,
+                        e.lateral_source or "", "" if e.lateral_n is None else e.lateral_n])
 
 
 def build_summary(pipe, src, frames_lidos, total_s, frame_size):
@@ -194,7 +198,9 @@ def build_summary(pipe, src, frames_lidos, total_s, frame_size):
         "entradas": c.n_in, "saidas": c.n_out, "ocupacao_estimada": c.occupancy,
         "eventos": len(c.events),
         "lado_apos_cruzar": c.lateral_counts,
+        "lado_metodo": c.lateral_method,
         "detector": pipe.dtype, "tracker": pipe.ttype,
+        "bytetrack_2a_rodada": getattr(pipe.detector, "bytetrack_second_stage", None),
         "direcao_decidida_por": c.direction_source,
         "eventos_decididos_pelo_flow": sum(1 for e in c.events if e.source == "flow"),
         "eventos_confirmados_pelo_flow": sum(1 for e in c.events if e.flow_ok is True),

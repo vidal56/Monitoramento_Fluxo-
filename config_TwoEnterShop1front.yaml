@@ -24,6 +24,11 @@ line:
   require_flow_agreement: false
 
 detector:
+  type: yolo                  # yolo (deep learning, padrão) | mog2 (clássico, para comparar)
+  yolo_model: modelos/yolo26n.pt   # baixado sozinho na 1ª execução
+  yolo_conf: 0.35             # confiança mínima da caixa "person"
+  yolo_imgsz: 640
+  yolo_device: cpu
   history: 2000
   var_threshold: 16           # mais sensível: roupa escura contra o interior escuro da loja
   learning_rate: 0.0005      # lento: quem fica ~30 s dentro da loja não pode virar fundo
@@ -36,6 +41,7 @@ detector:
   close_kernel: 7
 
 tracker:
+  type: bytetrack             # bytetrack (Ultralytics, padrão; exige yolo) | kalman (nosso Kalman + Hungarian)
   max_dist: 30                # pessoas andam ~1-3 px/quadro
   max_age: 25                 # 1 s a 25 FPS
   min_hits: 5

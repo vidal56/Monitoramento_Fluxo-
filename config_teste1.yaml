@@ -1,0 +1,69 @@
+# Vídeo de teste: dados/teste1.mp4 (gravado na vertical, dentro de um quadro 1920x1080 com faixas pretas)
+# Câmera alta, inclinada para o chão, de frente para a porta de vidro. 30 FPS.
+# Linha sobre a fita preta do chão (barra de cima do "T"): entrar pela porta (subir na imagem) = ENTRADA.
+
+video:
+  source: dados/teste1.mp4
+  warmup_frames: 30           # 1 s: a pessoa aparece em ~1,7 s
+  frame_skip: 0
+
+roi:                          # só a faixa com imagem (sem as faixas pretas)
+  x: 656
+  y: 0
+  w: 608
+  h: 1080
+  scale: 0.5
+
+line:
+  p1: [700, 797]
+  p2: [1250, 667]
+  deadband: 6
+  in_direction: pos_to_neg    # de baixo para cima na imagem = ENTRADA (confira a seta verde)
+  direction_source: flow
+  require_flow_agreement: false
+  anchor: feet                # a linha está no chão e quem sai é cortado pela borda de baixo: usa os pés
+  lateral_method: direcao
+  lateral_min_deg: 20
+  lateral_back_frac: 0.25
+  lateral_window_s: 2.0
+  lateral_min_px: 40
+
+detector:
+  type: yolo
+  yolo_model: modelos/yolo26n.pt
+  yolo_conf: 0.35
+  yolo_track_conf: 0.1        # ByteTrack recebe também as caixas fracas (2ª rodada)
+  yolo_imgsz: 640
+  yolo_device: cpu
+  bytetrack_paper: true
+  history: 400
+  var_threshold: 25
+  learning_rate: 0.003
+  min_area: 4000              # vídeo Full HD: pessoas grandes
+  group_method: perspective
+  width_trigger: 1.5
+  aspect_single: 0.40
+  aspect_trigger: 0.7
+  ref_area: 6000
+  open_kernel: 3
+  close_kernel: 9
+
+tracker:
+  type: bytetrack
+  max_dist: 120
+  max_age: 45                 # 1,5 s a 30 FPS
+  min_hits: 3
+
+flow:
+  max_corners: 30
+  quality: 0.01
+  min_distance: 3
+  win_size: 15
+  min_features: 3
+  smoothing: 0.5
+  min_flow: 0.3
+
+output:
+  video: resultados/teste1_saida.mp4
+  events_csv: resultados/teste1_eventos.csv
+  summary_json: resultados/teste1_resumo.json

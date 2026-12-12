@@ -47,12 +47,14 @@ DEFAULT_CFG = {
     "roi": {"x": 0, "y": 0, "w": 10**6, "h": 10**6, "scale": 0.5},
     "line": {"p1": [0, 0], "p2": [1, 1], "deadband": 6, "in_direction": "pos_to_neg",
              "direction_source": "flow", "require_flow_agreement": False,
+             "anchor": "center", "lateral_method": "direcao", "lateral_min_deg": 20,
+             "lateral_back_frac": 0.25,
              "lateral_window_s": 2.0, "lateral_min_px": 40},
-    "detector": {"type": "mog2", "yolo_model": "modelos/yolo26n.pt", "yolo_conf": 0.35,
+    "detector": {"type": "yolo", "yolo_model": "modelos/yolo26n.pt", "yolo_conf": 0.35,
                  "yolo_imgsz": 640, "yolo_device": "cpu", "history": 400, "var_threshold": 25, "learning_rate": 0.003, "min_area": 1500,
                  "group_method": "aspect", "aspect_single": 0.40, "aspect_trigger": 0.7,
                  "ref_area": 6000, "open_kernel": 3, "close_kernel": 9},
-    "tracker": {"type": "kalman", "max_dist": 80, "max_age": 18, "min_hits": 3},
+    "tracker": {"type": "bytetrack", "max_dist": 80, "max_age": 18, "min_hits": 3},
     "flow": {"max_corners": 30, "quality": 0.01, "min_distance": 3, "win_size": 15,
              "min_features": 3, "smoothing": 0.5, "min_flow": 0.3},
     "output": {"video": "resultados/saida.mp4", "events_csv": "resultados/eventos.csv",
@@ -197,7 +199,7 @@ class App:
         ttk.Label(seek, textvariable=self.time_var, width=24).pack(side=tk.LEFT)
 
         ttk.Label(left, style="Small.TLabel", text=(
-            "verde: pessoa rastreada · laranja: track sem detecção no quadro · cinza: blob do MOG2 · "
+            "verde: pessoa rastreada · laranja: track sem detecção no quadro · cinza: detecção · "
             "magenta: optical flow · azul-claro: trajetória · amarelo: ROI")).pack(side=tk.TOP, anchor=tk.W)
         self.status_var = tk.StringVar(value="Abra um vídeo para começar.")
         ttk.Label(left, textvariable=self.status_var, relief=tk.SUNKEN, anchor=tk.W,
@@ -228,8 +230,8 @@ class App:
 
         dt = ttk.LabelFrame(right, text="Quem encontra e acompanha as pessoas", padding=6)
         dt.pack(side=tk.TOP, fill=tk.X, pady=(6, 0))
-        self.det_var = tk.StringVar(value="mog2")
-        self.trk_var = tk.StringVar(value="kalman")
+        self.det_var = tk.StringVar(value="yolo")
+        self.trk_var = tk.StringVar(value="bytetrack")
         self.yolo_conf_var = tk.DoubleVar(value=0.35)
         ttk.Label(dt, text="Detector").grid(row=0, column=0, sticky=tk.W)
         det_cb = ttk.Combobox(dt, textvariable=self.det_var, values=("mog2", "yolo"), state="readonly", width=10)
@@ -241,10 +243,10 @@ class App:
         conf_sp = ttk.Spinbox(dt, textvariable=self.yolo_conf_var, from_=0.05, to=0.95, increment=0.05, width=8)
         conf_sp.grid(row=1, column=1, sticky=tk.W, padx=4, pady=(3, 0))
         ttk.Label(dt, style="Small.TLabel", wraplength=380, justify=tk.LEFT, text=(
-            "mog2 + kalman: clássico (padrão do trabalho). yolo: deep learning, para comparar; "
-            "bytetrack só funciona com yolo.")).grid(row=2, column=0, columnspan=4, sticky=tk.W, pady=(3, 0))
-        det_cb.bind("<<ComboboxSelected>>", self._on_method_change)
-        trk_cb.bind("<<ComboboxSelected>>", self._on_method_change)
+            "yolo + bytetrack: padrão (deep learning, mais robusto a oclusão). mog2 + kalman: "
+            "clássico, ~20x mais rápido, para comparar. bytetrack só funciona com yolo.")).grid(row=2, column=0, columnspan=4, sticky=tk.W, pady=(3, 0))
+        det_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_method_change("detector"))
+        trk_cb.bind("<<ComboboxSelected>>", lambda _e: self._on_method_change("tracker"))
 
         src = ttk.LabelFrame(right, text="Quem decide ENTRADA ou SAÍDA", padding=6)
         src.pack(side=tk.TOP, fill=tk.X, pady=(6, 0))
@@ -270,6 +272,9 @@ class App:
         self.max_age_var = tk.DoubleVar(value=1.5)
         self.min_flow_var = tk.DoubleVar(value=0.3)
         self.group_var = tk.StringVar(value="aspect")
+        self.anchor_var = tk.StringVar(value="center")
+        self.lat_method_var = tk.StringVar(value="direcao")
+        self.lat_deg_var = tk.DoubleVar(value=20)
         self.lat_win_var = tk.DoubleVar(value=2.0)
         self.lat_min_var = tk.DoubleVar(value=40)
         rows = [
@@ -279,8 +284,9 @@ class App:
             ("Aprender o fundo por (s)", self.warmup_var, 0, 30, 0.5),
             ("Tolerância a oclusão (s)", self.max_age_var, 0.1, 10, 0.1),
             ("Flow mínimo (px/quadro)", self.min_flow_var, 0, 10, 0.1),
-            ("Medir o lado por (s)", self.lat_win_var, 0.2, 10, 0.5),
-            ("Desvio mínimo p/ esq./dir. (px)", self.lat_min_var, 0, 500, 5),
+            ("Ângulo mínimo p/ esq./dir. (°)", self.lat_deg_var, 0, 90, 5),
+            ("[soma] Medir o lado por (s)", self.lat_win_var, 0.2, 10, 0.5),
+            ("[soma] Desvio mínimo p/ esq./dir. (px)", self.lat_min_var, 0, 500, 5),
         ]
         for r, (txt, var, lo, hi, inc) in enumerate(rows):
             ttk.Label(par, text=txt).grid(row=r, column=0, sticky=tk.W, pady=1)
@@ -292,6 +298,23 @@ class App:
                           state="readonly", width=7)
         cb.grid(row=len(rows), column=1, sticky=tk.E, pady=1)
         self.param_widgets.append(cb)
+        ttk.Label(par, text="Ponto que cruza a linha").grid(row=len(rows) + 3, column=0, sticky=tk.W, pady=1)
+        acb = ttk.Combobox(par, textvariable=self.anchor_var, values=("center", "feet"), state="readonly", width=7)
+        acb.grid(row=len(rows) + 3, column=1, sticky=tk.E, pady=1)
+        self.param_widgets.append(acb)
+        ttk.Label(par, style="Small.TLabel", wraplength=380, justify=tk.LEFT, text=(
+            "center: centro da caixa. feet: pés (base da caixa); use quando a linha está no chão perto "
+            "da câmera e a pessoa sai pela borda de baixo.")).grid(
+            row=len(rows) + 4, column=0, columnspan=2, sticky=tk.W, pady=(2, 0))
+        ttk.Label(par, text="Lado decidido por").grid(row=len(rows) + 1, column=0, sticky=tk.W, pady=1)
+        lcb = ttk.Combobox(par, textvariable=self.lat_method_var, values=("direcao", "soma"),
+                           state="readonly", width=7)
+        lcb.grid(row=len(rows) + 1, column=1, sticky=tk.E, pady=1)
+        self.param_widgets.append(lcb)
+        ttk.Label(par, style="Small.TLabel", wraplength=380, justify=tk.LEFT, text=(
+            "direcao: média das DIREÇÕES do flow (vetores unitários) até a pessoa sumir. "
+            "soma: soma do deslocamento lateral (px) por uma janela fixa.")).grid(
+            row=len(rows) + 2, column=0, columnspan=2, sticky=tk.W, pady=(2, 0))
 
         opt = ttk.Frame(right)
         opt.pack(side=tk.TOP, fill=tk.X, pady=(6, 0))
@@ -420,9 +443,12 @@ class App:
         gm = cfg["detector"].get("group_method", "aspect")
         self.group_var.set("off" if gm is False else str(gm))
         self.dir_src_var.set(cfg["line"].get("direction_source", "flow"))
-        self.det_var.set(cfg["detector"].get("type", "mog2"))
-        self.trk_var.set(cfg["tracker"].get("type", "kalman"))
+        self.det_var.set(cfg["detector"].get("type", "yolo"))
+        self.trk_var.set(cfg["tracker"].get("type", "bytetrack"))
         self.yolo_conf_var.set(cfg["detector"].get("yolo_conf", 0.35))
+        self.anchor_var.set(cfg["line"].get("anchor", "center"))
+        self.lat_method_var.set(cfg["line"].get("lateral_method", "direcao"))
+        self.lat_deg_var.set(cfg["line"].get("lateral_min_deg", 20))
         self.lat_win_var.set(cfg["line"].get("lateral_window_s", 2.0))
         self.lat_min_var.set(cfg["line"].get("lateral_min_px", 40))
         self.cur_cfg = copy.deepcopy(cfg) if with_geometry else self.base_cfg
@@ -464,6 +490,9 @@ class App:
         cfg["line"].update(p1=[int(x1), int(y1)], p2=[int(x2), int(y2)],
                            deadband=int(self.deadband_var.get()), in_direction=self.in_direction,
                            direction_source=self.dir_src_var.get(),
+                           anchor=self.anchor_var.get(),
+                           lateral_method=self.lat_method_var.get(),
+                           lateral_min_deg=float(self.lat_deg_var.get()),
                            lateral_window_s=float(self.lat_win_var.get()),
                            lateral_min_px=float(self.lat_min_var.get()))
         if self.trk_var.get() == "bytetrack" and self.det_var.get() != "yolo":
@@ -475,7 +504,7 @@ class App:
         cfg["flow"]["min_flow"] = float(self.min_flow_var.get())
         base = "resultados" if for_cli else os.path.join(RAIZ, "resultados")
         tag = self.stem if for_cli else f"{self.stem}_gui"
-        if (self.det_var.get(), self.trk_var.get()) != ("mog2", "kalman"):
+        if (self.det_var.get(), self.trk_var.get()) != ("yolo", "bytetrack"):
             tag += f"_{self.det_var.get()}_{self.trk_var.get()}"
         cfg["output"] = {"video": f"{base}/{tag}_saida.mp4",
                          "events_csv": f"{base}/{tag}_eventos.csv",
@@ -780,12 +809,19 @@ class App:
                             f"{'ENTRADA' if e.direction == 'entrada' else 'SAÍDA'} "
                             f"x{e.people}, decidido por {quem}.")
 
-    def _on_method_change(self, _event=None):
-        if self.trk_var.get() == "bytetrack" and self.det_var.get() != "yolo":
-            self.det_var.set("yolo")
-            self.status_var.set("ByteTrack precisa do YOLO: detector trocado para yolo.")
-        elif self.det_var.get() == "yolo":
+    def _on_method_change(self, changed="detector"):
+        det, trk = self.det_var.get(), self.trk_var.get()
+        if trk == "bytetrack" and det != "yolo":          # combinação inválida: ajusta o outro combo
+            if changed == "detector":
+                self.trk_var.set("kalman")
+                self.status_var.set("MOG2 não tem nota de confiança para o ByteTrack: tracker trocado para kalman.")
+            else:
+                self.det_var.set("yolo")
+                self.status_var.set("ByteTrack precisa do YOLO: detector trocado para yolo.")
+        elif det == "yolo":
             self.status_var.set("YOLO (deep learning): ~25 ms por quadro em CPU, contra ~1 ms do MOG2.")
+        else:
+            self.status_var.set("MOG2 + Kalman: pipeline clássico, ~1 ms por quadro.")
 
     def _update_lateral(self, e):
         txt = {"esquerda": "← esquerda", "direita": "direita →", "em frente": "↑ em frente"}[e.lateral]
@@ -795,9 +831,15 @@ class App:
         counts = self.pipe.counter.lateral_counts["entrada"]
         for k, v in self.lat_vars.items():
             v.set(str(counts[k]))
-        quem = "optical flow lateral" if e.lateral_source == "flow" else "trajetória"
+        if e.lateral_deg is not None:
+            quem = (f"direção média do flow ({e.lateral_n} vetores)" if e.lateral_source == "direcao"
+                    else "direção da trajetória")
+            medida = f"{e.lateral_deg:+.0f}°"
+        else:
+            quem = "optical flow lateral" if e.lateral_source == "flow" else "trajetória"
+            medida = f"{e.lateral_px:+.0f} px"
         self.status_var.set(f"ID {e.track_id} ({'ENTRADA' if e.direction == 'entrada' else 'SAÍDA'}) "
-                            f"foi para {txt.upper()} — {quem}: {e.lateral_px:+.0f} px.")
+                            f"foi para {txt.upper()} — {quem}: {medida}.")
 
     def finish(self, reason, show_dialog=True):
         if not self.running:

@@ -1,8 +1,8 @@
-frame,tempo_s,track_id,direcao,pessoas,flow_confirma,fonte,flow_normal,lado,deslocamento_lateral_px,lado_fonte
-36,3.00,1,entrada,1,True,flow,-10.008,direita,303.8,flow
-204,17.00,2,entrada,1,True,flow,-8.19,esquerda,-213.1,flow
-205,17.08,4,entrada,1,True,flow,-5.491,esquerda,-151.7,flow
-363,30.25,9,entrada,1,True,flow,-8.743,esquerda,-108.5,flow
-364,30.33,12,entrada,1,True,flow,-12.375,direita,171.7,flow
-373,31.08,10,entrada,1,True,flow,-5.687,direita,184.1,flow
-536,44.67,18,entrada,1,True,flow,-12.392,esquerda,-289.8,flow
+frame,tempo_s,track_id,direcao,pessoas,flow_confirma,fonte,flow_normal,lado,angulo_lateral_graus,deslocamento_lateral_px,lado_fonte,n_vetores_lado
+36,3.00,1,entrada,1,True,flow,-10.008,direita,82.8,,direcao,36
+204,17.00,2,entrada,1,True,flow,-8.19,esquerda,-78.1,,direcao,40
+205,17.08,4,entrada,1,True,flow,-5.491,esquerda,-79.7,,direcao,36
+363,30.25,9,entrada,1,True,flow,-8.743,esquerda,-78.6,,direcao,37
+364,30.33,12,entrada,1,True,flow,-12.375,direita,77.8,,direcao,39
+373,31.08,10,entrada,1,True,flow,-5.687,direita,78.2,,direcao,26
+536,44.67,18,entrada,1,True,flow,-12.392,esquerda,-83.2,,direcao,19

@@ -18,19 +18,20 @@
       "direita": 0
     }
   },
+  "lado_metodo": "direcao",
   "detector": "mog2",
   "tracker": "kalman",
   "direcao_decidida_por": "flow",
   "eventos_decididos_pelo_flow": 6,
   "eventos_confirmados_pelo_flow": 6,
   "eventos_em_conflito_com_flow": 0,
-  "fps_processamento": 470.92,
+  "fps_processamento": 430.08,
   "ms_por_frame_por_etapa": {
-    "1_roi_resize": 0.082,
-    "2_detector_mog2": 1.266,
-    "3_tracker": 0.033,
-    "4_optical_flow": 0.519,
-    "5_counter": 0.011
+    "1_roi_resize": 0.096,
+    "2_detector_mog2": 1.354,
+    "3_tracker": 0.037,
+    "4_optical_flow": 0.581,
+    "5_counter": 0.016
   },
   "roi": {
     "x": 0,
