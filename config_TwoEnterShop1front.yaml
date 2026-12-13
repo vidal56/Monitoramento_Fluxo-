@@ -1,0 +1,61 @@
+# Vídeo de teste: dados/TwoEnterShop1front.mp4 (CAVIAR, shopping em Lisboa, 384x288 @ 25 FPS)
+# Câmera alta e distante olhando a porta de uma loja. As pessoas são pequenas (300 a 1000 px²),
+# por isso: resolução cheia (scale 1.0), área mínima baixa e kernels de morfologia menores.
+# Linha na soleira da porta: subir na imagem (entrar na loja) = ENTRADA.
+
+video:
+  source: dados/TwoEnterShop1front.mp4
+  warmup_frames: 50           # 2 s a 25 FPS
+  frame_skip: 0
+
+roi:                          # só a porta (corta também o relógio do canto, que muda todo quadro)
+  x: 150
+  y: 50
+  w: 220
+  h: 150
+  scale: 1.0                  # vídeo já é pequeno: reduzir apagaria as pessoas
+
+line:
+  p1: [205, 116]               # um pouco acima do caminho do corredor (centroides em y~125-135)
+  p2: [335, 116]
+  deadband: 4
+  in_direction: pos_to_neg    # de baixo para cima na imagem = ENTRADA na loja
+  direction_source: flow      # quem decide ENTRADA/SAÍDA: flow (optical flow) | geometry (lado da linha)
+  require_flow_agreement: false
+
+detector:
+  type: yolo                  # yolo (deep learning, padrão) | mog2 (clássico, para comparar)
+  yolo_model: modelos/yolo26n.pt   # baixado sozinho na 1ª execução
+  yolo_conf: 0.35             # confiança mínima da caixa "person"
+  yolo_imgsz: 640
+  yolo_device: cpu
+  history: 2000
+  var_threshold: 16           # mais sensível: roupa escura contra o interior escuro da loja
+  learning_rate: 0.0005      # lento: quem fica ~30 s dentro da loja não pode virar fundo
+  min_area: 250               # pessoa aqui tem 300-1000 px² (no config.yaml era 1500)
+  group_method: aspect
+  aspect_single: 0.40
+  aspect_trigger: 0.7
+  ref_area: 800
+  open_kernel: 3
+  close_kernel: 7
+
+tracker:
+  type: bytetrack             # bytetrack (Ultralytics, padrão; exige yolo) | kalman (nosso Kalman + Hungarian)
+  max_dist: 30                # pessoas andam ~1-3 px/quadro
+  max_age: 25                 # 1 s a 25 FPS
+  min_hits: 5
+
+flow:
+  max_corners: 30
+  quality: 0.01
+  min_distance: 2
+  win_size: 11
+  min_features: 3
+  smoothing: 0.5
+  min_flow: 0.15              # entrar na loja é movimento em profundidade: pouco deslocamento na imagem
+
+output:
+  video: resultados/TwoEnterShop1front_saida.mp4
+  events_csv: resultados/TwoEnterShop1front_eventos.csv
+  summary_json: resultados/TwoEnterShop1front_resumo.json

@@ -1,0 +1,70 @@
+# Vídeo de teste: dados/people-detection.mp4 (Intel IoT DevKit sample-videos, CC BY 4.0)
+# Câmera alta num canto, inclinada para o chão, 768x432 @ 12 FPS.
+# Linha horizontal no meio do piso: subir na imagem (afastar-se da câmera) = ENTRADA.
+
+video:
+  source: dados/people-detection.mp4
+  warmup_frames: 24           # 2 s para aprender o fundo
+  frame_skip: 0
+
+roi:
+  x: 0
+  y: 0
+  w: 768
+  h: 432
+  scale: 0.5
+
+line:
+  p1: [60, 230]
+  p2: [720, 230]
+  deadband: 6
+  in_direction: pos_to_neg    # de baixo para cima na imagem = ENTRADA (confira a seta verde)
+  direction_source: flow      # quem decide ENTRADA/SAÍDA: flow (optical flow) | geometry (lado da linha)
+  require_flow_agreement: false
+  anchor: center              # ponto que cruza a linha: center (centro da caixa) | feet (pés)
+  lateral_method: direcao     # direcao: média das direções do flow (sem intensidade) até a pessoa sumir
+                              # soma: soma do deslocamento lateral (px) numa janela fixa
+  lateral_min_deg: 20         # [direcao] ângulo médio mínimo (graus) para contar como esquerda/direita
+  lateral_back_frac: 0.25     # [direcao] se voltar 25% em direção à linha, decide com a média do ponto mais longe
+  lateral_window_s: 2.0       # [soma] depois de cruzar, mede por 2 s para que lado a pessoa vai
+  lateral_min_px: 40          # [soma] deslocamento lateral mínimo (px) para contar como esquerda/direita
+
+detector:
+  type: yolo                  # yolo (deep learning, padrão) | mog2 (clássico, para comparar)
+  yolo_model: modelos/yolo26n.pt
+  yolo_conf: 0.35             # confiança mínima da caixa "person" (sem ByteTrack)
+  yolo_track_conf: 0.1        # com ByteTrack: entrega também as caixas fracas (2ª rodada)
+  bytetrack_paper: true       # 2ª rodada do ByteTrack só por IoU, como no artigo
+  yolo_imgsz: 640
+  yolo_device: cpu
+  history: 400
+  var_threshold: 25
+  learning_rate: 0.003
+  min_area: 1500
+  group_method: perspective   # largura do blob vs largura esperada de 1 pessoa naquela altura da imagem
+  width_trigger: 1.5          # blob >= 1,5x a largura esperada = grupo
+  aspect_single: 0.40
+  aspect_trigger: 0.7
+  ref_area: 6000
+  open_kernel: 3
+  close_kernel: 9
+
+tracker:
+  type: bytetrack             # bytetrack (Ultralytics, padrão; exige yolo) | kalman (nosso Kalman + Hungarian)
+  max_dist: 80
+  max_age: 18                 # em frames: a 12 FPS são 1,5 s
+  min_hits: 3
+
+flow:
+  max_corners: 30
+  quality: 0.01
+  min_distance: 3
+  win_size: 15
+  min_features: 3
+  smoothing: 0.5
+  min_flow: 0.3
+
+output:
+  video: resultados/people_detection_saida.mp4
+  events_csv: resultados/people_detection_eventos.csv
+  summary_json: resultados/people_detection_resumo.json

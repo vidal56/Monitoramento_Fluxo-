@@ -1,0 +1,59 @@
+{
+  "video": "dados/teste1.mp4",
+  "frames_lidos": 334,
+  "frames_processados": 334,
+  "entradas": 1,
+  "saidas": 1,
+  "ocupacao_estimada": 0,
+  "eventos": 2,
+  "lado_apos_cruzar": {
+    "entrada": {
+      "esquerda": 1,
+      "em frente": 0,
+      "direita": 0
+    },
+    "saida": {
+      "esquerda": 1,
+      "em frente": 0,
+      "direita": 0
+    }
+  },
+  "lado_metodo": "direcao",
+  "detector": "yolo",
+  "tracker": "bytetrack",
+  "bytetrack_2a_rodada": 14,
+  "direcao_decidida_por": "flow",
+  "eventos_decididos_pelo_flow": 2,
+  "eventos_confirmados_pelo_flow": 2,
+  "eventos_em_conflito_com_flow": 0,
+  "fps_processamento": 25.53,
+  "ms_por_frame_por_etapa": {
+    "1_roi_resize": 0.396,
+    "2_detector_yolo": 33.724,
+    "3_tracker": 0.01,
+    "4_optical_flow": 3.636,
+    "5_counter": 0.032
+  },
+  "roi": {
+    "x": 656,
+    "y": 0,
+    "w": 608,
+    "h": 1080,
+    "scale": 0.5
+  },
+  "line": {
+    "p1": [
+      700,
+      797
+    ],
+    "p2": [
+      1250,
+      667
+    ],
+    "in_direction": "pos_to_neg"
+  },
+  "frame_size": [
+    1920,
+    1080
+  ]
+}

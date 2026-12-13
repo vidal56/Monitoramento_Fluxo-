@@ -6,9 +6,13 @@ __pycache__/
 dados/*.mp4
 dados/*.avi
 dados/*.mov
+dados/*.mpg
 !dados/.gitkeep
 
 # Saídas pesadas (regenere com src/main.py)
 resultados/*.mp4
 resultados/_cfg_*.yaml
 resultados/calibracao.png
+
+# Pesos de modelos (baixados sozinhos pelo Ultralytics)
+modelos/*.pt

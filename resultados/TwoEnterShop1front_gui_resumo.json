@@ -1,0 +1,44 @@
+{
+  "video": "dados/TwoEnterShop1front.mp4",
+  "frames_lidos": 629,
+  "frames_processados": 629,
+  "entradas": 0,
+  "saidas": 0,
+  "ocupacao_estimada": 0,
+  "eventos": 0,
+  "direcao_decidida_por": "flow",
+  "eventos_decididos_pelo_flow": 0,
+  "eventos_confirmados_pelo_flow": 0,
+  "eventos_em_conflito_com_flow": 0,
+  "fps_processamento": 1473.37,
+  "ms_por_frame_por_etapa": {
+    "1_roi_resize": 0.058,
+    "2_detector_mog2": 0.612,
+    "3_tracker": 0.005,
+    "4_optical_flow": 0.002,
+    "5_counter": 0.001
+  },
+  "roi": {
+    "x": 0,
+    "y": 0,
+    "w": 384,
+    "h": 288,
+    "scale": 0.5
+  },
+  "line": {
+    "p1": [
+      215,
+      129
+    ],
+    "p2": [
+      362,
+      126
+    ],
+    "in_direction": "pos_to_neg"
+  },
+  "frame_size": [
+    384,
+    288
+  ],
+  "origem": "interface"
+}
