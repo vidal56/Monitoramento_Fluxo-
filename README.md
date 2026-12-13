@@ -4,7 +4,7 @@ Trabalho final da disciplina de **Visão Computacional** — Ciência da Computa
 
 | | |
 |---|---|
-| **Integrantes** | Luann · Gabriel Vidal · Moura |
+| **Integrantes** | Luann David · Gabriel Santiago Vidal Cardoso · João Victor Gonçalves de Moura |
 | **Repositório** | <https://github.com/vidal56/Monitoramento_Fluxo-> |
 | **Vídeo de apresentação** | <https://drive.google.com/drive/folders/1NXfmzuOAvNiCo0wzo-DpIDMilYLXXiHa?usp=drive_link> |
 | **Documento técnico** | [`docs/pipeline_explicada.pdf`](docs/pipeline_explicada.pdf) (pipeline completo, com figuras) |

@@ -2,11 +2,9 @@
 
 **Link:** <https://drive.google.com/drive/folders/1NXfmzuOAvNiCo0wzo-DpIDMilYLXXiHa?usp=drive_link>
 
-Apresentado por Luann, Gabriel Vidal e Moura.
-
 | Parte | Quem |
 |---|---|
-| Contextualização e fundamentação | Luann |
-| Demonstração da interface e resultados | Gabriel Vidal |
-| Metodologia: pipeline e código | Moura |
-| Conclusão: limitações e melhorias | Gabriel Vidal |
+| Contextualização e fundamentação | Luann David |
+| Demonstração da interface e resultados | Gabriel Santiago Vidal Cardoso |
+| Metodologia: pipeline e código | João Victor Gonçalves de Moura |
+| Conclusão: limitações e melhorias | Gabriel Santiago Vidal Cardoso |
